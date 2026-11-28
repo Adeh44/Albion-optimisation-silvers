@@ -1,0 +1,57 @@
+//! Pont entre la page web (JavaScript) et le calcul Rust.
+//! La page envoie un JSON { reglages, prix } et reçoit la liste des résultats en JSON.
+
+use crate::{objets_a_suivre, Marche, Prix, Reglages};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Entree {
+    reglages: Reglages,
+    prix: Vec<Prix>,
+}
+
+static mut SORTIE: Vec<u8> = Vec::new();
+
+/// La page réserve de la place pour écrire son JSON.
+#[no_mangle]
+pub extern "C" fn reserver(taille: usize) -> *mut u8 {
+    let mut buf = Vec::<u8>::with_capacity(taille);
+    let ptr = buf.as_mut_ptr();
+    std::mem::forget(buf);
+    ptr
+}
+
+fn sortir(texte: String) -> *const u8 {
+    // Une seule page, un seul fil : pas de risque de collision ici.
+    unsafe {
+        SORTIE = texte.into_bytes();
+        #[allow(static_mut_refs)]
+        SORTIE.as_ptr()
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn taille_sortie() -> usize {
+    #[allow(static_mut_refs)]
+    unsafe { SORTIE.len() }
+}
+
+/// Liste des objets à demander à l'API des prix.
+#[no_mangle]
+pub extern "C" fn objets() -> *const u8 {
+    sortir(objets_a_suivre().join(","))
+}
+
+/// Le calcul complet.
+#[no_mangle]
+pub extern "C" fn calculer(ptr: *mut u8, taille: usize) -> *const u8 {
+    let octets = unsafe { Vec::from_raw_parts(ptr, taille, taille) };
+    let texte = match serde_json::from_slice::<Entree>(&octets) {
+        Ok(e) => {
+            let marche = Marche { prix: e.prix, reglages: e.reglages };
+            serde_json::to_string(&marche.tout_calculer()).unwrap_or_else(|_| "[]".into())
+        }
+        Err(err) => format!("{{\"erreur\":{:?}}}", err.to_string()),
+    };
+    sortir(texte)
+}

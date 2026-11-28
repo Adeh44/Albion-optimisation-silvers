@@ -42,17 +42,7 @@ fn lire_reglages() -> Reglages {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let reglages = lire_reglages();
-    let tiers = 4..=8u8;
-    let enchs = 0..=2u8;
-
-    let mut objets = vec![id_objet("LEATHER", 3, 0)];
-    for t in tiers.clone() {
-        for e in enchs.clone() {
-            for base in ["HIDE", "LEATHER", "ARMOR_LEATHER_SET1"] {
-                objets.push(id_objet(base, t, e));
-            }
-        }
-    }
+    let objets = objets_a_suivre();
     let url = format!(
         "https://europe.albion-online-data.com/api/v2/stats/prices/{}.json?locations={}&qualities=1",
         objets.join(","),
@@ -78,14 +68,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .collect();
     let marche = Marche { prix, reglages: reglages.clone() };
 
-    let mut resultats = Vec::new();
-    for t in tiers {
-        for e in enchs.clone() {
-            resultats.extend(marche.cuir(t, e));
-            resultats.extend(marche.veste(t, e));
-        }
-    }
-    resultats.sort_by(|a, b| b.profit.total_cmp(&a.profit));
+    let resultats = marche.tout_calculer();
 
     println!(
         "⚙️  Focus : {} | Premium : {} | Bonus du jour : {} % | Veste en ville bonus : {}\n",

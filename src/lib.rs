@@ -14,8 +14,13 @@ pub const VILLES: [&str; 6] = [
 /// Ville bonus pour raffiner les peaux.
 pub const VILLE_RAFFINAGE_PEAU: &str = "Martlock";
 
+use serde::{Deserialize, Serialize};
+
+#[cfg(target_arch = "wasm32")]
+pub mod web;
+
 /// Un prix vu sur le marché.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Prix {
     pub objet: String,
     pub ville: String,
@@ -29,7 +34,8 @@ pub struct Prix {
 }
 
 /// Tes réglages de joueur.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Reglages {
     pub premium: bool,
     pub focus: bool,
@@ -111,9 +117,13 @@ pub struct Marche {
 }
 
 /// Une occasion trouvée.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Resultat {
     pub nom: String,
+    /// "cuir" ou "veste".
+    pub famille: String,
+    pub tier: u8,
+    pub ench: u8,
     pub cout: f64,
     pub vente_nette: f64,
     pub ville_vente: String,
@@ -166,7 +176,7 @@ impl Marche {
         let cout = matieres * (1.0 - taux_retour(bonus))
             + frais_atelier(valeur_ressource(tier, ench), r);
         let (vente, ville) = self.meilleure_revente(&id_objet("LEATHER", tier, ench))?;
-        Some(resultat(format!("Cuir T{tier}.{ench} (raffiné à {VILLE_RAFFINAGE_PEAU})"), cout, vente, ville))
+        Some(resultat(format!("Cuir T{tier}.{ench}"), "cuir", tier, ench, cout, vente, ville))
     }
 
     /// Fabriquer 1 veste de mercenaire avec du cuir acheté.
@@ -180,13 +190,52 @@ impl Marche {
         let cout = 16.0 * cuir * (1.0 - taux_retour(bonus))
             + frais_atelier(16.0 * valeur_ressource(tier, ench), r);
         let (vente, ville) = self.meilleure_revente(&id_objet("ARMOR_LEATHER_SET1", tier, ench))?;
-        Some(resultat(format!("Veste de mercenaire T{tier}.{ench}"), cout, vente, ville))
+        Some(resultat(format!("Veste de mercenaire T{tier}.{ench}"), "veste", tier, ench, cout, vente, ville))
+    }
+
+    /// Toutes les chaînes, de la plus rentable à la pire.
+    pub fn tout_calculer(&self) -> Vec<Resultat> {
+        let mut v = Vec::new();
+        for t in TIERS {
+            for e in ENCHS {
+                v.extend(self.cuir(t, e));
+                v.extend(self.veste(t, e));
+            }
+        }
+        v.sort_by(|a, b| b.profit.total_cmp(&a.profit));
+        v
     }
 }
 
-fn resultat(nom: String, cout: f64, vente_nette: f64, ville_vente: String) -> Resultat {
+pub const TIERS: std::ops::RangeInclusive<u8> = 4..=8;
+pub const ENCHS: std::ops::RangeInclusive<u8> = 0..=2;
+
+/// Tous les objets dont on a besoin des prix.
+pub fn objets_a_suivre() -> Vec<String> {
+    let mut v = vec![id_objet("LEATHER", 3, 0)];
+    for t in TIERS {
+        for e in ENCHS {
+            for base in ["HIDE", "LEATHER", "ARMOR_LEATHER_SET1"] {
+                v.push(id_objet(base, t, e));
+            }
+        }
+    }
+    v
+}
+
+fn resultat(nom: String, famille: &str, tier: u8, ench: u8, cout: f64, vente_nette: f64, ville_vente: String) -> Resultat {
     let profit = vente_nette - cout;
-    Resultat { nom, cout, vente_nette, ville_vente, profit, marge_pct: profit / cout * 100.0 }
+    Resultat {
+        nom,
+        famille: famille.into(),
+        tier,
+        ench,
+        cout,
+        vente_nette,
+        ville_vente,
+        profit,
+        marge_pct: profit / cout * 100.0,
+    }
 }
 
 #[cfg(test)]

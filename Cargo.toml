@@ -1,11 +1,21 @@
 [package]
 name = "outil-silvers"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+# Seulement pour l'outil en ligne de commande (pas pour la page web).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ureq = { version = "2", features = ["json", "native-tls"] }
 native-tls = "0.2"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+
+[profile.release]
+opt-level = "s"
+lto = true

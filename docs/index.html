@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Comptoir des silvers</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout : une colonne façon carnet de marchand ; réglages en haut, la meilleure affaire en vedette, puis la liste. */
+:root {
+  --bg: #eef1f0;
+  --surface: #ffffff;
+  --ink: #18221f;
+  --muted: #5d6b66;
+  --line: #d5dcd9;
+  --accent: #9a7414;      /* or des pièces */
+  --accent-soft: #f3e8c7;
+  --good: #1f7a4d;
+  --good-soft: #dcf0e4;
+  --bad: #b0392f;
+  --bad-soft: #f7dfdc;
+  --font-display: "Cinzel", "Trajan Pro", Georgia, serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111715; --surface: #1a2320; --ink: #e8eeeb; --muted: #94a39d; --line: #2b3733;
+    --accent: #e0b84a; --accent-soft: #3a3016; --good: #5fd39a; --good-soft: #163527;
+    --bad: #f08a7f; --bad-soft: #3d1d1a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111715; --surface: #1a2320; --ink: #e8eeeb; --muted: #94a39d; --line: #2b3733;
+  --accent: #e0b84a; --accent-soft: #3a3016; --good: #5fd39a; --good-soft: #163527;
+  --bad: #f08a7f; --bad-soft: #3d1d1a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.5 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.page {
+  max-width: 680px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+  display: flex; flex-direction: column; gap: 18px;
+}
+header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+h1 { font: 700 1.6rem/1.1 var(--font-display); margin: 0; letter-spacing: .02em; text-wrap: balance; }
+h1 span { color: var(--accent); }
+.fraicheur { color: var(--muted); font-size: .85rem; margin-top: 4px; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rafraichir {
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 999px; padding: 8px 14px; font-weight: 600;
+}
+.reglages { display: flex; flex-direction: column; gap: 10px; }
+.rangee { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.etiquette { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); width: 100%; }
+.puce {
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  border-radius: 999px; padding: 7px 13px; font-size: .9rem;
+}
+.puce[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.vedette {
+  background: var(--surface); border: 1px solid var(--accent); border-radius: 14px;
+  padding: 16px 18px; display: flex; flex-direction: column; gap: 6px;
+}
+.vedette .etiquette { color: var(--accent); width: auto; }
+.vedette .nom { font: 700 1.25rem/1.2 var(--font-display); }
+.vedette .gros { font-size: 2.1rem; font-weight: 700; color: var(--good); line-height: 1.1; }
+.vedette .detail { color: var(--muted); font-size: .9rem; }
+.liste { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.ligne {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px;
+  padding: 12px 2px; border-bottom: 1px solid var(--line);
+}
+.ligne .nom { font-weight: 600; min-width: 0; }
+.ligne .sous { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
+.pastille { font-weight: 700; padding: 2px 10px; border-radius: 999px; align-self: start; white-space: nowrap; }
+.pastille.bon { background: var(--good-soft); color: var(--good); }
+.pastille.mauvais { background: var(--bad-soft); color: var(--bad); }
+.jauge { grid-column: 1 / -1; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.jauge i { display: block; height: 100%; background: var(--good); }
+.jauge i.mauvais { background: var(--bad); }
+.note { color: var(--muted); font-size: .8rem; line-height: 1.5; }
+.erreur { background: var(--bad-soft); color: var(--bad); padding: 10px 12px; border-radius: 10px; }
+@media (prefers-reduced-motion: no-preference) { .ligne { transition: background .2s; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div>
+      <h1>Comptoir des <span>silvers</span></h1>
+      <div class="fraicheur" id="fraicheur">Chargement des prix Europe…</div>
+    </div>
+    <button class="rafraichir" id="rafraichir" type="button">↻ Actualiser</button>
+  </header>
+
+  <section class="reglages" aria-label="Réglages">
+    <div class="rangee">
+      <span class="etiquette">Mes bonus</span>
+      <button class="puce" type="button" id="focus" aria-pressed="false">Focus</button>
+      <button class="puce" type="button" id="premium" aria-pressed="false">Premium</button>
+      <button class="puce" type="button" id="villebonus" aria-pressed="true">Veste en ville bonus</button>
+    </div>
+    <div class="rangee" id="bonusjour">
+      <span class="etiquette">Bonus de production du jour</span>
+      <button class="puce" type="button" data-v="0" aria-pressed="true">Aucun</button>
+      <button class="puce" type="button" data-v="10" aria-pressed="false">+10 %</button>
+      <button class="puce" type="button" data-v="20" aria-pressed="false">+20 %</button>
+    </div>
+    <div class="rangee" id="filtre">
+      <span class="etiquette">Afficher</span>
+      <button class="puce" type="button" data-v="tout" aria-pressed="true">Tout</button>
+      <button class="puce" type="button" data-v="cuir" aria-pressed="false">Cuir</button>
+      <button class="puce" type="button" data-v="veste" aria-pressed="false">Vestes</button>
+      <button class="puce" type="button" data-v="gagnant" aria-pressed="false">Seulement rentable</button>
+    </div>
+  </section>
+
+  <div id="erreur" class="erreur" hidden></div>
+
+  <section class="vedette" id="vedette" aria-live="polite">
+    <span class="etiquette">Meilleure affaire</span>
+    <span class="nom" id="v-nom">…</span>
+    <span class="gros" id="v-profit">…</span>
+    <span class="detail" id="v-detail"></span>
+  </section>
+
+  <section class="liste" id="liste" aria-label="Toutes les chaînes"></section>
+
+  <p class="note">
+    Coût = tes peaux au prix où tu pourrais les vendre + cuir du tier d'en dessous acheté, moins le retour de ressources, plus l'atelier (500 / 100 nutrition).
+    Cuir raffiné à Martlock. Vente par ordre de vente, taxes comprises. Caerleon exclue (trajet en zone rouge).
+    Un gros profit peut venir d'une seule annonce : vérifie en jeu combien d'objets sont en vente.
+    Prix : Albion Online Data Project (participatif).
+  </p>
+</div>
+
+<script>
+(() => {
+  const API = "https://europe.albion-online-data.com/api/v2/stats/prices/";
+  const VILLES = "Martlock,Bridgewatch,Lymhurst,Fort%20Sterling,Thetford,Brecilien";
+  const etat = { focus: false, premium: false, veste_en_ville_bonus: true, bonus_jour: 0, filtre: "tout" };
+  let wasm = null, prix = [], source = "";
+
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => Math.round(n).toLocaleString("fr-FR");
+  const signe = (n) => (n >= 0 ? "+" : "−") + fmt(Math.abs(n));
+
+  try {
+    const s = JSON.parse(localStorage.getItem("comptoir") || "{}");
+    Object.assign(etat, s);
+  } catch (e) {}
+  const sauver = () => { try { localStorage.setItem("comptoir", JSON.stringify(etat)); } catch (e) {} };
+
+  // --- Le calcul Rust (WebAssembly) ---
+  function lireTexte(ptr) {
+    const n = wasm.taille_sortie();
+    return new TextDecoder().decode(new Uint8Array(wasm.memory.buffer, ptr, n));
+  }
+  function appelRust(entree) {
+    const octets = new TextEncoder().encode(JSON.stringify(entree));
+    const ptr = wasm.reserver(octets.length);
+    new Uint8Array(wasm.memory.buffer, ptr, octets.length).set(octets);
+    return JSON.parse(lireTexte(wasm.calculer(ptr, octets.length)));
+  }
+
+  function age(date) {
+    const t = Date.parse(date + "Z");
+    return isNaN(t) || date.startsWith("0001") ? 1e9 : (Date.now() - t) / 3.6e6;
+  }
+  function versPrix(lignes) {
+    return lignes.map((l) => ({
+      objet: l.item_id, ville: l.city,
+      vente_min: l.sell_price_min, achat_max: l.buy_price_max,
+      age_vente_h: age(l.sell_price_min_date), age_achat_h: age(l.buy_price_max_date),
+    }));
+  }
+  function plusRecent(lignes) {
+    let m = 0;
+    for (const l of lignes) for (const d of [l.sell_price_min_date, l.buy_price_max_date]) {
+      const t = Date.parse(d + "Z"); if (!isNaN(t) && t > m) m = t;
+    }
+    return m;
+  }
+
+  async function chargerPrix() {
+    $("erreur").hidden = true;
+    $("fraicheur").textContent = "Chargement des prix Europe…";
+    const objets = lireTexte(wasm.objets());
+    let lignes;
+    try {
+      const r = await fetch(API + objets + ".json?locations=" + VILLES + "&qualities=1");
+      if (!r.ok) throw new Error(r.status);
+      lignes = await r.json(); source = "en direct";
+    } catch (e) {
+      try {
+        const r = await fetch("prix.json");
+        lignes = await r.json(); source = "photo enregistrée";
+      } catch (e2) {
+        $("erreur").textContent = "Impossible de lire les prix. Vérifie ta connexion puis touche Actualiser.";
+        $("erreur").hidden = false; return;
+      }
+    }
+    prix = versPrix(lignes);
+    const m = plusRecent(lignes);
+    const quand = m ? new Date(m).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "?";
+    $("fraicheur").textContent = "Prix Europe " + source + " · dernière donnée " + quand;
+    afficher();
+  }
+
+  function afficher() {
+    if (!wasm || !prix.length) return;
+    const reglages = {
+      premium: etat.premium, focus: etat.focus, bonus_jour: etat.bonus_jour,
+      frais_atelier: 500, age_max_h: 24, veste_en_ville_bonus: etat.veste_en_ville_bonus,
+    };
+    const res = appelRust({ reglages, prix });
+    if (!Array.isArray(res)) { $("erreur").textContent = "Erreur de calcul : " + res.erreur; $("erreur").hidden = false; return; }
+
+    const meilleur = res[0];
+    if (meilleur) {
+      $("v-nom").textContent = meilleur.nom;
+      $("v-profit").textContent = signe(meilleur.profit) + " silvers";
+      $("v-detail").textContent = "Coût " + fmt(meilleur.cout) + " · revente " + fmt(meilleur.vente_nette) + " à " + meilleur.ville_vente + " · marge " + signe(meilleur.marge_pct) + " %";
+    }
+
+    const vus = res.filter((r) =>
+      etat.filtre === "tout" ? true : etat.filtre === "gagnant" ? r.profit > 0 : r.famille === etat.filtre);
+    const maxMarge = Math.max(1, ...vus.map((r) => Math.abs(r.marge_pct)));
+    const liste = $("liste");
+    liste.replaceChildren();
+    for (const r of vus) {
+      const bon = r.profit > 0;
+      const ligne = document.createElement("div"); ligne.className = "ligne";
+      const nom = document.createElement("span"); nom.className = "nom"; nom.textContent = r.nom;
+      const pas = document.createElement("span"); pas.className = "pastille " + (bon ? "bon" : "mauvais"); pas.textContent = signe(r.profit);
+      const sous = document.createElement("span"); sous.className = "sous";
+      sous.textContent = "Coût " + fmt(r.cout) + " → revente " + fmt(r.vente_nette) + " (" + r.ville_vente + ") · " + signe(r.marge_pct) + " %";
+      const jauge = document.createElement("span"); jauge.className = "jauge";
+      const barre = document.createElement("i"); if (!bon) barre.className = "mauvais";
+      barre.style.width = Math.min(100, Math.abs(r.marge_pct) / maxMarge * 100) + "%";
+      jauge.append(barre);
+      ligne.append(nom, pas, sous, jauge);
+      liste.append(ligne);
+    }
+  }
+
+  // --- Boutons ---
+  function bascule(id, cle) {
+    const b = $(id);
+    b.setAttribute("aria-pressed", String(etat[cle]));
+    b.addEventListener("click", () => { etat[cle] = !etat[cle]; b.setAttribute("aria-pressed", String(etat[cle])); sauver(); afficher(); });
+  }
+  bascule("focus", "focus"); bascule("premium", "premium"); bascule("villebonus", "veste_en_ville_bonus");
+  function groupe(id, cle, conv) {
+    const boutons = [...$(id).querySelectorAll("button")];
+    const maj = () => boutons.forEach((b) => b.setAttribute("aria-pressed", String(conv(b.dataset.v) === etat[cle])));
+    maj();
+    boutons.forEach((b) => b.addEventListener("click", () => { etat[cle] = conv(b.dataset.v); maj(); sauver(); afficher(); }));
+  }
+  groupe("bonusjour", "bonus_jour", Number); groupe("filtre", "filtre", String);
+  $("rafraichir").addEventListener("click", chargerPrix);
+
+  fetch("calcul.wasm")
+    .then((r) => r.arrayBuffer())
+    .then((b) => WebAssembly.instantiate(b, {}))
+    .then(({ instance }) => { wasm = instance.exports; chargerPrix(); })
+    .catch(() => { $("erreur").textContent = "Le moteur de calcul n'a pas pu démarrer. Recharge la page."; $("erreur").hidden = false; });
+})();
+</script>
+</body>
+</html>
