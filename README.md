@@ -25,3 +25,9 @@ cp target/wasm32-unknown-unknown/release/outil_silvers.wasm docs/calcul.wasm
 ```
 
 `docs/prix.json` et `docs/historique.json` sont une photo des prix et des ventes, utilisée seulement si les prix en direct ne répondent pas.
+
+## Onglet Transport
+
+Compare ~1 700 objets (ressources T4-T8, équipement T4-T6) entre les 5 villes royales et Brecilien :
+achat direct au départ, revente à l'arrivée, taxes et téléportation comprises (`src/transport.rs`).
+`docs/objets.json` (noms français, poids, facteur de voyage) vient des données du jeu extraites par ao-data/ao-bin-dumps.

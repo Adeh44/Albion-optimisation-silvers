@@ -19,6 +19,8 @@ pub const VILLE_CRAFT_VESTE: &str = "Thetford";
 
 use serde::{Deserialize, Serialize};
 
+pub mod transport;
+
 #[cfg(target_arch = "wasm32")]
 pub mod web;
 

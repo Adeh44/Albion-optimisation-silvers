@@ -107,6 +107,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .etapes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: .9rem; }
 .etapes li { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
 .chevron { color: var(--muted); font-size: .8rem; margin-left: 6px; }
+.onglets { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
+.onglets button { flex: 1; border: 0; background: transparent; color: var(--muted); border-radius: 999px; padding: 8px 10px; font-weight: 600; }
+.onglets button[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); }
+.vue { display: flex; flex-direction: column; gap: 18px; }
+.trajet-route { font-weight: 600; color: var(--accent); }
 .note { color: var(--muted); font-size: .8rem; line-height: 1.5; }
 .erreur { background: var(--bad-soft); color: var(--bad); padding: 10px 12px; border-radius: 10px; }
 @media (prefers-reduced-motion: no-preference) { .ligne { transition: background .2s; } }
@@ -122,6 +127,14 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <button class="rafraichir" id="rafraichir" type="button">↻ Actualiser</button>
   </header>
 
+  <nav class="onglets" role="tablist" aria-label="Choix de l'outil">
+    <button type="button" role="tab" id="onglet-craft" aria-selected="true">🔨 Craft du cuir</button>
+    <button type="button" role="tab" id="onglet-transport" aria-selected="false">🐂 Transport</button>
+  </nav>
+
+  <div id="erreur" class="erreur" hidden></div>
+
+  <div class="vue" id="vue-craft">
   <section class="reglages" aria-label="Réglages">
     <div class="rangee">
       <span class="etiquette">Mes bonus</span>
@@ -145,8 +158,6 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     </div>
   </section>
 
-  <div id="erreur" class="erreur" hidden></div>
-
   <section class="vedette" id="vedette" aria-live="polite">
     <span class="etiquette">Meilleure affaire</span>
     <span class="nom" id="v-nom">…</span>
@@ -164,6 +175,42 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     Un gros profit peut venir d'une seule annonce : vérifie en jeu combien d'objets sont en vente.
     Prix : Albion Online Data Project (participatif).
   </p>
+  </div>
+
+  <div class="vue" id="vue-transport" hidden>
+    <section class="reglages" aria-label="Réglages du transport">
+      <div class="rangee" id="t-mode">
+        <span class="etiquette">Comment tu voyages</span>
+        <button class="puce" type="button" data-v="teleport" aria-pressed="true">Téléportation (sans risque, payante)</button>
+        <button class="puce" type="button" data-v="pied" aria-pressed="false">À pied (gratuit)</button>
+      </div>
+      <div class="rangee" id="t-groupe">
+        <span class="etiquette">Quoi transporter</span>
+        <button class="puce" type="button" data-v="tout" aria-pressed="true">Tout</button>
+        <button class="puce" type="button" data-v="ressource" aria-pressed="false">Ressources</button>
+        <button class="puce" type="button" data-v="equipement" aria-pressed="false">Équipement</button>
+      </div>
+      <div class="rangee" id="t-vente">
+        <span class="etiquette">Revente</span>
+        <button class="puce" type="button" data-v="tout" aria-pressed="true">Toutes</button>
+        <button class="puce" type="button" data-v="directe" aria-pressed="false">Argent tout de suite</button>
+      </div>
+    </section>
+    <section class="vedette" id="t-vedette" aria-live="polite">
+      <span class="etiquette">Meilleur trajet</span>
+      <span class="nom" id="t-nom">Chargement des prix de ~1 700 objets…</span>
+      <span class="gros" id="t-profit"></span>
+      <span class="detail" id="t-detail"></span>
+    </section>
+    <section class="liste" id="t-liste" aria-label="Tous les trajets"></section>
+    <p class="note">
+      Achat direct dans la ville de départ, revente à l'arrivée taxes comprises (sans premium).
+      "Argent tout de suite" = un acheteur attend déjà là-bas, tu vends en un clic. Sinon tu poses un ordre de vente et tu attends.
+      Téléportation par le Planificateur de voyage : 150 × poids × facteur × 1,156 × distance (formule publiée par Albion Free Market ; le multiplicateur 1,156 est leur exemple, le vrai peut bouger un peu, le jeu t'affiche le prix exact).
+      Villes voisines (Thetford, Fort Sterling, Lymhurst, Bridgewatch, Martlock en anneau) = distance 1, sinon 2 ; Brecilien = 2.
+      Prix de plus de 12 h ignorés. Objets de qualité normale. Vérifie toujours le prix en jeu avant d'acheter en gros.
+    </p>
+  </div>
 </div>
 
 <script>
@@ -376,14 +423,135 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     boutons.forEach((b) => b.addEventListener("click", () => { etat[cle] = conv(b.dataset.v); maj(); sauver(); afficher(); }));
   }
   groupe("bonusjour", "bonus_jour", Number); groupe("filtre", "filtre", String);
-  $("rafraichir").addEventListener("click", chargerPrix);
+  $("rafraichir").addEventListener("click", () => { chargerPrix(); if (!$("vue-transport").hidden) chargerTransport(); else tPrix = []; });
 
   // Le numéro de version force le téléphone à prendre le nouveau moteur, pas celui gardé en mémoire.
-  const VERSION = "5";
+  const VERSION = "6";
+
+  // ---------- Transport ----------
+  const tEtat = { teleport: true, groupe: "tout", vente: "tout" };
+  let objetsInfo = null, tPrix = [], tChargement = null, tOuvert = null;
+  const ENCH = (id) => (id.match(/@(\d)/) || [])[1];
+  const nomComplet = (t) => {
+    const tier = (t.objet.match(/^T(\d)/) || [])[1];
+    const e = ENCH(t.objet) || "0";
+    return t.nom + " (T" + tier + "." + e + ")";
+  };
+
+  async function chargerTransport() {
+    $("t-nom").textContent = "Chargement des prix de ~1 700 objets…";
+    $("t-profit").textContent = ""; $("t-detail").textContent = "";
+    if (!objetsInfo) {
+      const brut = await (await fetch("objets.json?v=" + VERSION)).json();
+      objetsInfo = Object.entries(brut).map(([id, o]) => ({ id, ...o }));
+    }
+    const ids = objetsInfo.map((o) => o.id);
+    const paquets = [];
+    for (let i = 0; i < ids.length; i += 120) paquets.push(ids.slice(i, i + 120));
+    try {
+      const reps = await Promise.all(paquets.map((p) =>
+        fetch(API + p.join(",") + ".json?locations=" + VILLES + "&qualities=1").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })));
+      tPrix = versPrix(reps.flat());
+    } catch (e) {
+      $("t-nom").textContent = "Impossible de lire les prix. Vérifie ta connexion puis touche Actualiser.";
+      return;
+    }
+    afficherTransport();
+  }
+
+  function appelTransport(entree) {
+    const octets = new TextEncoder().encode(JSON.stringify(entree));
+    const ptr = wasm.reserver(octets.length);
+    new Uint8Array(wasm.memory.buffer, ptr, octets.length).set(octets);
+    return JSON.parse(lireTexte(wasm.transporter(ptr, octets.length)));
+  }
+
+  function afficherTransport() {
+    if (!wasm || !tPrix.length) return;
+    const res = appelTransport({
+      reglages: { premium: etat.premium, focus: false, bonus_jour: 0, frais_atelier: 500, age_max_h: 24, veste_en_ville_bonus: true },
+      transport: { teleport: tEtat.teleport, multiplicateur: 1.156, age_max_h: 12 },
+      prix: tPrix, objets: objetsInfo,
+    });
+    if (!Array.isArray(res)) { $("t-nom").textContent = "Erreur de calcul : " + res.erreur; return; }
+    const vus = res.filter((t) => (tEtat.groupe === "tout" || t.groupe === tEtat.groupe) && (tEtat.vente === "tout" || t.vente_directe));
+    const m = vus[0];
+    if (m) {
+      $("t-nom").textContent = nomComplet(m);
+      $("t-profit").textContent = signe(m.profit) + " silvers / pièce";
+      $("t-detail").textContent = m.depart + " → " + m.arrivee + " · achat " + fmt(m.achat) + " · marge " + signe(m.marge_pct) + " %. Touche un trajet pour le détail.";
+      $("t-vedette").onclick = () => { tOuvert = m.objet; afficherTransport(); };
+    } else {
+      $("t-nom").textContent = "Aucun trajet rentable avec ces réglages en ce moment.";
+      $("t-profit").textContent = ""; $("t-detail").textContent = "";
+    }
+    const liste = $("t-liste");
+    liste.replaceChildren();
+    const maxMarge = Math.max(1, ...vus.map((t) => t.marge_pct));
+    for (const t of vus.slice(0, 100)) {
+      const ligne = el("div", "ligne"); ligne.tabIndex = 0; ligne.setAttribute("role", "button");
+      const ouvert = tOuvert === t.objet; ligne.setAttribute("aria-expanded", String(ouvert));
+      const nom = el("span", "nom", nomComplet(t)); nom.append(el("span", "chevron", ouvert ? "▲" : "▼"));
+      const pas = el("span", "pastille bon", signe(t.profit));
+      const sous = el("span", "sous");
+      sous.append(el("span", "trajet-route", t.depart + " → " + t.arrivee), document.createTextNode(" · achat " + fmt(t.achat) + " · " + signe(t.marge_pct) + " %"));
+      const infos = el("span", "infos");
+      const f = el("span", "badge");
+      f.append(el("span", "point " + (t.age_h < 2 ? "frais" : t.age_h < 6 ? "moyen" : "vieux")), document.createTextNode("prix il y a " + (t.age_h < 1 ? Math.max(1, Math.round(t.age_h * 60)) + " min" : Math.round(t.age_h) + " h")));
+      infos.append(f, el("span", "badge", t.vente_directe ? "💰 argent tout de suite" : "⏳ ordre de vente"));
+      const jauge = el("span", "jauge"); const barre = el("i"); barre.style.width = Math.min(100, t.marge_pct / maxMarge * 100) + "%"; jauge.append(barre);
+      ligne.append(nom, pas, sous, infos, jauge);
+      if (ouvert) {
+        const box = el("div", "fiche"); box.addEventListener("click", (e) => e.stopPropagation());
+        const ol = el("ol", "etapes");
+        ol.append(el("li", "", "🛒 Achète à " + t.depart + " au prix de vente le plus bas : " + fmt(t.achat) + " pièce. Vérifie combien sont en vente à ce prix."));
+        ol.append(el("li", "", tEtat.teleport
+          ? "✨ Téléporte-toi à " + t.arrivee + " avec le Planificateur de voyage : environ " + fmt(t.cout_voyage) + " par pièce (" + String(t.poids).replace(".", ",") + " kg chacune). Pars sans rien d'autre sur toi pour payer moins."
+          : "🐎 Va à " + t.arrivee + " à pied. Gratuit, mais regarde la couleur des zones sur le trajet."));
+        ol.append(el("li", "", t.vente_directe
+          ? "💰 Vends tout de suite à l'ordre d'achat : tu touches " + fmt(t.vente_nette) + " par pièce après taxe. Attention, l'acheteur n'en prend peut-être pas beaucoup."
+          : "⏳ Pose un ordre de vente : tu toucheras " + fmt(t.vente_nette) + " par pièce après taxes, une fois vendu."));
+        ol.append(el("li", "", "🧮 Gain : " + signe(t.profit) + " par pièce. Pour 10 pièces : " + signe(t.profit * 10) + "."));
+        box.append(ol); ligne.append(box);
+      }
+      const basculer = () => { tOuvert = ouvert ? null : t.objet; afficherTransport(); };
+      ligne.addEventListener("click", basculer);
+      ligne.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); basculer(); } });
+      liste.append(ligne);
+    }
+  }
+
+  function groupeT(id, conv, appliquer) {
+    const boutons = [...$(id).querySelectorAll("button")];
+    let courant = boutons.find((b) => b.getAttribute("aria-pressed") === "true").dataset.v;
+    boutons.forEach((b) => b.addEventListener("click", () => {
+      courant = b.dataset.v; boutons.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      appliquer(conv(courant)); afficherTransport();
+    }));
+  }
+  groupeT("t-mode", (v) => v === "teleport", (v) => (tEtat.teleport = v));
+  groupeT("t-groupe", String, (v) => (tEtat.groupe = v));
+  groupeT("t-vente", String, (v) => (tEtat.vente = v));
+
+  function montrer(vue) {
+    const craft = vue === "craft";
+    $("vue-craft").hidden = !craft; $("vue-transport").hidden = craft;
+    $("onglet-craft").setAttribute("aria-selected", String(craft));
+    $("onglet-transport").setAttribute("aria-selected", String(!craft));
+    if (!craft && !tPrix.length && wasm) chargerTransport();
+    try { localStorage.setItem("comptoir-vue", vue); } catch (e) {}
+  }
+  $("onglet-craft").addEventListener("click", () => montrer("craft"));
+  $("onglet-transport").addEventListener("click", () => montrer("transport"));
+
   fetch("calcul.wasm?v=" + VERSION, { cache: "no-cache" })
     .then((r) => r.arrayBuffer())
     .then((b) => WebAssembly.instantiate(b, {}))
-    .then(({ instance }) => { wasm = instance.exports; chargerPrix(); })
+    .then(({ instance }) => {
+      wasm = instance.exports; chargerPrix();
+      let vue = "craft"; try { vue = localStorage.getItem("comptoir-vue") || "craft"; } catch (e) {}
+      montrer(vue);
+    })
     .catch(() => { $("erreur").textContent = "Le moteur de calcul n'a pas pu démarrer. Recharge la page."; $("erreur").hidden = false; });
 })();
 </script>
