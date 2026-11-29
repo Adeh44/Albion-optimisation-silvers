@@ -141,6 +141,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <button class="puce" type="button" data-v="cuir" aria-pressed="false">Cuir</button>
       <button class="puce" type="button" data-v="veste" aria-pressed="false">Vestes</button>
       <button class="puce" type="button" data-v="gagnant" aria-pressed="false">Seulement rentable</button>
+      <button class="puce" type="button" data-v="focus" aria-pressed="false">Meilleur usage du focus</button>
     </div>
   </section>
 
@@ -156,6 +157,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   <section class="liste" id="liste" aria-label="Toutes les chaînes"></section>
 
   <p class="note">
+    "Meilleur usage du focus" classe les affaires rentables avec focus selon les silvers gagnés pour 1 000 focus (coût de focus sans spé, d'après les données officielles du jeu : avec ta spé c'est encore mieux).
     Touche une affaire pour voir la recette pas à pas et ses 4 gains.
     Coût = tes peaux au prix où tu pourrais les vendre + cuir du tier d'en dessous acheté, moins le retour de ressources, plus l'atelier (500 / 100 nutrition).
     Cuir raffiné à Martlock (+40 %), veste fabriquée à Thetford (+15 %). Vente par ordre de vente, taxes comprises. Caerleon exclue (trajet en zone rouge).
@@ -280,6 +282,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     } else if (historique.length) {
       infos.append(el("span", "badge alerte", "ventes inconnues"));
     }
+    if (r.silvers_par_1000_focus != null && r.silvers_par_1000_focus > 0) {
+      infos.append(el("span", "badge", "🔮 " + fmt(r.silvers_par_1000_focus) + " / 1 000 focus"));
+    }
     return infos;
   }
 
@@ -326,8 +331,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       $("v-detail").textContent = "Touche une affaire pour voir la recette. Coût " + fmt(meilleur.cout) + " · revente " + fmt(meilleur.vente_nette) + " à " + meilleur.ville_vente + " · marge " + signe(meilleur.marge_pct) + " %";
     }
 
-    const vus = res.filter((r) =>
-      etat.filtre === "tout" ? true : etat.filtre === "gagnant" ? r.profit > 0 : r.famille === etat.filtre);
+    let vus = res.filter((r) =>
+      etat.filtre === "tout" ? true : etat.filtre === "gagnant" ? r.profit > 0
+      : etat.filtre === "focus" ? r.silvers_par_1000_focus > 0 && (r.gains.find((g) => !g.recolte && g.focus)?.gain ?? -1) > 0 : r.famille === etat.filtre);
+    if (etat.filtre === "focus") vus = vus.sort((a, b) => b.silvers_par_1000_focus - a.silvers_par_1000_focus);
     const maxMarge = Math.max(1, ...vus.map((r) => Math.abs(r.marge_pct)));
     const liste = $("liste");
     liste.replaceChildren();
@@ -372,7 +379,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   $("rafraichir").addEventListener("click", chargerPrix);
 
   // Le numéro de version force le téléphone à prendre le nouveau moteur, pas celui gardé en mémoire.
-  const VERSION = "4";
+  const VERSION = "5";
   fetch("calcul.wasm?v=" + VERSION, { cache: "no-cache" })
     .then((r) => r.arrayBuffer())
     .then((b) => WebAssembly.instantiate(b, {}))

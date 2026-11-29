@@ -104,6 +104,15 @@ pub fn id_objet(base: &str, tier: u8, ench: u8) -> String {
     }
 }
 
+/// Coût de base en focus (avant réduction par ta spé), tiré des données officielles du jeu (ao-bin-dumps).
+/// Index = (tier - 4) + enchantement.
+pub fn focus_base(famille: &str, tier: u8, ench: u8) -> f64 {
+    const CUIR: [f64; 7] = [54.0, 94.0, 164.0, 287.0, 503.0, 880.0, 1539.0];
+    const VESTE: [f64; 7] = [858.0, 1501.0, 2626.0, 4596.0, 8042.0, 14074.0, 24630.0];
+    let i = ((tier as usize).saturating_sub(4) + ench as usize).min(6);
+    if famille == "veste" { VESTE[i] } else { CUIR[i] }
+}
+
 /// Peaux nécessaires pour 1 cuir.
 pub fn peaux_par_cuir(tier: u8) -> f64 {
     match tier {
@@ -158,6 +167,8 @@ pub struct Resultat {
     pub ventes_jour: Option<f64>,
     pub gains: Vec<Variante>,
     pub etapes: Vec<String>,
+    /// Silvers gagnés en plus grâce au focus, pour 1 000 focus dépensés (au pire, sans spé).
+    pub silvers_par_1000_focus: Option<f64>,
 }
 
 fn ench_bas(tier: u8, ench: u8) -> u8 {
@@ -249,12 +260,15 @@ impl Marche {
             + frais_atelier(16.0 * valeur_ressource(tier, ench), &self.reglages)
     }
 
-    fn ligne_focus(&self, gains: &[Variante]) -> String {
+    fn ligne_focus(&self, gains: &[Variante], famille: &str, tier: u8, ench: u8) -> String {
         let g = |rec: bool, f: bool| gains.iter().find(|v| v.recolte == rec && v.focus == f).and_then(|v| v.gain);
+        let focus = focus_base(famille, tier, ench);
         match (g(false, true), g(false, false)) {
             (Some(a), Some(b)) => format!(
-                "🔮 Focus : il rapporte +{} par objet. Le jeu affiche son coût en focus à l'atelier : sans premium ton focus ne revient pas, garde-le pour l'affaire où ce bonus est le plus gros.",
-                arrondi(a - b)
+                "🔮 Focus : +{} par objet, pour {} focus maximum (moins avec ta spé). Soit au moins {} silvers par 1 000 focus. Sans premium ton focus ne revient pas : compare ce chiffre entre les affaires et dépense-le là où il est le plus haut.",
+                arrondi(a - b),
+                arrondi(focus),
+                arrondi((a - b) / focus * 1000.0)
             ),
             _ => "🔮 Focus : pas assez de prix pour estimer son effet.".into(),
         }
@@ -295,7 +309,7 @@ impl Marche {
             "🔥 Raffine à {VILLE_RAFFINAGE_PEAU} (ville bonus des peaux), idéalement un jour de bonus. Le retour de ressources te rend environ {:.0} % des matières : relance avec ce qui revient.",
             retour * 100.0
         ));
-        etapes.push(self.ligne_focus(&gains));
+        etapes.push(self.ligne_focus(&gains, "cuir", tier, ench));
         etapes.push(format!(
             "💰 Vends à {ville} par ordre de vente vers {} pièce (tu touches {} après taxes).",
             arrondi(prix_affiche),
@@ -341,7 +355,7 @@ impl Marche {
                 "🔨 Fabrique à {VILLE_CRAFT_VESTE} (ville bonus des armures en cuir), idéalement un jour de bonus. Le retour te rend environ {:.0} % du cuir : relance avec ce qui revient.",
                 retour * 100.0
             ),
-            self.ligne_focus(&gains),
+            self.ligne_focus(&gains, "veste", tier, ench),
             format!(
                 "💰 Vends à {ville} par ordre de vente vers {} pièce (tu touches {} après taxes).",
                 arrondi(prix_affiche),
@@ -413,6 +427,13 @@ fn resultat(
         ville_vente,
         profit,
         marge_pct: profit / cout * 100.0,
+        silvers_par_1000_focus: {
+            let g = |f: bool| gains.iter().find(|v| !v.recolte && v.focus == f).and_then(|v| v.gain);
+            match (g(true), g(false)) {
+                (Some(a), Some(b)) => Some((a - b) / focus_base(famille, tier, ench) * 1000.0),
+                _ => None,
+            }
+        },
         age_prix_h,
         ventes_jour,
         gains,
@@ -431,6 +452,13 @@ mod tests {
         assert_eq!(arrondi(taux_retour(58.0)), 36.7);
         assert_eq!(arrondi(taux_retour(117.0)), 53.9);
         assert_eq!(arrondi(taux_retour(33.0)), 24.8);
+    }
+
+    #[test]
+    fn focus_donnees_officielles() {
+        assert_eq!(focus_base("cuir", 4, 0), 54.0);
+        assert_eq!(focus_base("cuir", 8, 2), 1539.0);
+        assert_eq!(focus_base("veste", 4, 1), 1501.0);
     }
 
     #[test]
