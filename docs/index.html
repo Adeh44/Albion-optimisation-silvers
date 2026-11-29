@@ -311,6 +311,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       frais_atelier: 500, age_max_h: 24, veste_en_ville_bonus: etat.veste_en_ville_bonus,
     };
     const res = appelRust({ reglages, prix, historique });
+    if (!Array.isArray(res) || (res[0] && !res[0].gains)) {
+      $("erreur").textContent = "Ancienne version de l'appli en mémoire : recharge la page.";
+      $("erreur").hidden = false;
+      if (!Array.isArray(res)) return;
+    }
     if (!Array.isArray(res)) { $("erreur").textContent = "Erreur de calcul : " + res.erreur; $("erreur").hidden = false; return; }
 
     const meilleur = res[0];
@@ -342,7 +347,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       barre.style.width = Math.min(100, Math.abs(r.marge_pct) / maxMarge * 100) + "%";
       jauge.append(barre);
       ligne.append(nom, pas, sous, badges(r), jauge);
-      if (estOuvert) ligne.append(fiche(r));
+      if (estOuvert && r.gains) ligne.append(fiche(r));
       const basculer = () => { ouvert = estOuvert ? null : r.nom; afficher(); };
       ligne.addEventListener("click", basculer);
       ligne.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); basculer(); } });
@@ -366,7 +371,9 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   groupe("bonusjour", "bonus_jour", Number); groupe("filtre", "filtre", String);
   $("rafraichir").addEventListener("click", chargerPrix);
 
-  fetch("calcul.wasm")
+  // Le numéro de version force le téléphone à prendre le nouveau moteur, pas celui gardé en mémoire.
+  const VERSION = "3";
+  fetch("calcul.wasm?v=" + VERSION, { cache: "no-cache" })
     .then((r) => r.arrayBuffer())
     .then((b) => WebAssembly.instantiate(b, {}))
     .then(({ instance }) => { wasm = instance.exports; chargerPrix(); })
