@@ -89,6 +89,24 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .jauge { grid-column: 1 / -1; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
 .jauge i { display: block; height: 100%; background: var(--good); }
 .jauge i.mauvais { background: var(--bad); }
+.ligne { cursor: pointer; }
+.ligne:hover { background: color-mix(in srgb, var(--accent-soft) 40%, transparent); }
+.ligne:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.infos { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; font-size: .78rem; }
+.badge { border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+.badge .point { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.point.frais { background: var(--good); } .point.moyen { background: var(--accent); } .point.vieux { background: var(--bad); }
+.badge.alerte { border-color: var(--bad); color: var(--bad); }
+.fiche { grid-column: 1 / -1; margin-top: 10px; display: flex; flex-direction: column; gap: 12px; cursor: default; }
+.gains { display: grid; grid-template-columns: auto 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: .88rem; }
+.gains > * { background: var(--surface); padding: 8px 10px; }
+.gains .tete { color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
+.gains .val { font-weight: 700; text-align: right; }
+.gains .val.bon { color: var(--good); } .gains .val.mauvais { color: var(--bad); }
+.gains .val.top { background: var(--good-soft); }
+.etapes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: .9rem; }
+.etapes li { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+.chevron { color: var(--muted); font-size: .8rem; margin-left: 6px; }
 .note { color: var(--muted); font-size: .8rem; line-height: 1.5; }
 .erreur { background: var(--bad-soft); color: var(--bad); padding: 10px 12px; border-radius: 10px; }
 @media (prefers-reduced-motion: no-preference) { .ligne { transition: background .2s; } }
@@ -138,6 +156,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   <section class="liste" id="liste" aria-label="Toutes les chaînes"></section>
 
   <p class="note">
+    Touche une affaire pour voir la recette pas à pas et ses 4 gains.
     Coût = tes peaux au prix où tu pourrais les vendre + cuir du tier d'en dessous acheté, moins le retour de ressources, plus l'atelier (500 / 100 nutrition).
     Cuir raffiné à Martlock. Vente par ordre de vente, taxes comprises. Caerleon exclue (trajet en zone rouge).
     Un gros profit peut venir d'une seule annonce : vérifie en jeu combien d'objets sont en vente.
@@ -150,7 +169,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   const API = "https://europe.albion-online-data.com/api/v2/stats/prices/";
   const VILLES = "Martlock,Bridgewatch,Lymhurst,Fort%20Sterling,Thetford,Brecilien";
   const etat = { focus: false, premium: false, veste_en_ville_bonus: true, bonus_jour: 0, filtre: "tout" };
-  let wasm = null, prix = [], source = "";
+  let wasm = null, prix = [], historique = [], source = "", ouvert = null;
 
   const $ = (id) => document.getElementById(id);
   const fmt = (n) => Math.round(n).toLocaleString("fr-FR");
@@ -212,10 +231,77 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       }
     }
     prix = versPrix(lignes);
+    chargerHistorique();
     const m = plusRecent(lignes);
     const quand = m ? new Date(m).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "?";
     $("fraicheur").textContent = "Prix Europe " + source + " · dernière donnée " + quand;
     afficher();
+  }
+
+  async function chargerHistorique() {
+    const objets = lireTexte(wasm.objets_historique());
+    let lignes;
+    try {
+      const r = await fetch(API.replace("prices", "history") + objets + ".json?locations=" + VILLES + "&time-scale=24");
+      if (!r.ok) throw new Error(r.status);
+      lignes = await r.json();
+    } catch (e) {
+      try { lignes = await (await fetch("historique.json")).json(); } catch (e2) { return; }
+    }
+    // On additionne toutes les qualités d'un même objet dans une même ville.
+    const parCle = new Map();
+    for (const l of lignes) {
+      const cle = l.item_id + "|" + l.location;
+      if (!parCle.has(cle)) parCle.set(cle, { objet: l.item_id, ville: l.location, jours: [] });
+      for (const d of l.data) parCle.get(cle).jours.push([age(d.timestamp) / 24, d.item_count]);
+    }
+    historique = [...parCle.values()];
+    afficher();
+  }
+
+  function el(tag, cls, texte) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (texte !== undefined) e.textContent = texte;
+    return e;
+  }
+
+  function badges(r) {
+    const infos = el("span", "infos");
+    const f = el("span", "badge");
+    const p = el("span", "point " + (r.age_prix_h < 2 ? "frais" : r.age_prix_h < 12 ? "moyen" : "vieux"));
+    const h = r.age_prix_h < 1 ? Math.max(1, Math.round(r.age_prix_h * 60)) + " min" : Math.round(r.age_prix_h) + " h";
+    f.append(p, document.createTextNode("prix il y a " + h));
+    infos.append(f);
+    if (r.ventes_jour != null) {
+      const v = r.ventes_jour;
+      const txt = v < 1 ? "moins d'1 vendu / jour" : "~" + fmt(v) + " vendus / jour";
+      infos.append(el("span", "badge" + (v < 3 ? " alerte" : ""), txt));
+    } else if (historique.length) {
+      infos.append(el("span", "badge alerte", "ventes inconnues"));
+    }
+    return infos;
+  }
+
+  function fiche(r) {
+    const box = el("div", "fiche");
+    box.addEventListener("click", (e) => e.stopPropagation());
+    const g = el("div", "gains");
+    g.append(el("span", "tete", ""), el("span", "tete", "Sans focus"), el("span", "tete", "Avec focus"));
+    const best = Math.max(...r.gains.map((x) => x.gain ?? -Infinity));
+    const rec = r.famille === "veste" ? ["Cuir fait maison", "Cuir acheté"] : ["Peaux récoltées", "Peaux achetées"];
+    [true, false].forEach((recolte, i) => {
+      g.append(el("span", "tete", rec[i]));
+      for (const focus of [false, true]) {
+        const v = r.gains.find((x) => x.recolte === recolte && x.focus === focus)?.gain;
+        const c = el("span", "val " + (v == null ? "" : v > 0 ? "bon" : "mauvais") + (v === best ? " top" : ""), v == null ? "?" : signe(v));
+        g.append(c);
+      }
+    });
+    const ol = el("ol", "etapes");
+    for (const t of r.etapes) ol.append(el("li", "", t));
+    box.append(g, ol);
+    return box;
   }
 
   function afficher() {
@@ -224,14 +310,15 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       premium: etat.premium, focus: etat.focus, bonus_jour: etat.bonus_jour,
       frais_atelier: 500, age_max_h: 24, veste_en_ville_bonus: etat.veste_en_ville_bonus,
     };
-    const res = appelRust({ reglages, prix });
+    const res = appelRust({ reglages, prix, historique });
     if (!Array.isArray(res)) { $("erreur").textContent = "Erreur de calcul : " + res.erreur; $("erreur").hidden = false; return; }
 
     const meilleur = res[0];
     if (meilleur) {
       $("v-nom").textContent = meilleur.nom;
       $("v-profit").textContent = signe(meilleur.profit) + " silvers";
-      $("v-detail").textContent = "Coût " + fmt(meilleur.cout) + " · revente " + fmt(meilleur.vente_nette) + " à " + meilleur.ville_vente + " · marge " + signe(meilleur.marge_pct) + " %";
+      $("vedette").onclick = () => { ouvert = meilleur.nom; afficher(); };
+      $("v-detail").textContent = "Touche une affaire pour voir la recette. Coût " + fmt(meilleur.cout) + " · revente " + fmt(meilleur.vente_nette) + " à " + meilleur.ville_vente + " · marge " + signe(meilleur.marge_pct) + " %";
     }
 
     const vus = res.filter((r) =>
@@ -242,7 +329,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     for (const r of vus) {
       const bon = r.profit > 0;
       const ligne = document.createElement("div"); ligne.className = "ligne";
+      ligne.tabIndex = 0; ligne.setAttribute("role", "button");
+      const estOuvert = ouvert === r.nom;
+      ligne.setAttribute("aria-expanded", String(estOuvert));
       const nom = document.createElement("span"); nom.className = "nom"; nom.textContent = r.nom;
+      nom.append(el("span", "chevron", estOuvert ? "▲" : "▼"));
       const pas = document.createElement("span"); pas.className = "pastille " + (bon ? "bon" : "mauvais"); pas.textContent = signe(r.profit);
       const sous = document.createElement("span"); sous.className = "sous";
       sous.textContent = "Coût " + fmt(r.cout) + " → revente " + fmt(r.vente_nette) + " (" + r.ville_vente + ") · " + signe(r.marge_pct) + " %";
@@ -250,7 +341,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       const barre = document.createElement("i"); if (!bon) barre.className = "mauvais";
       barre.style.width = Math.min(100, Math.abs(r.marge_pct) / maxMarge * 100) + "%";
       jauge.append(barre);
-      ligne.append(nom, pas, sous, jauge);
+      ligne.append(nom, pas, sous, badges(r), jauge);
+      if (estOuvert) ligne.append(fiche(r));
+      const basculer = () => { ouvert = estOuvert ? null : r.nom; afficher(); };
+      ligne.addEventListener("click", basculer);
+      ligne.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); basculer(); } });
       liste.append(ligne);
     }
   }

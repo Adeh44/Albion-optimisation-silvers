@@ -1,13 +1,15 @@
 //! Pont entre la page web (JavaScript) et le calcul Rust.
 //! La page envoie un JSON { reglages, prix } et reçoit la liste des résultats en JSON.
 
-use crate::{objets_a_suivre, Marche, Prix, Reglages};
+use crate::{objets_a_suivre, objets_vendus, Historique, Marche, Prix, Reglages};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
 struct Entree {
     reglages: Reglages,
     prix: Vec<Prix>,
+    #[serde(default)]
+    historique: Vec<Historique>,
 }
 
 static mut SORTIE: Vec<u8> = Vec::new();
@@ -42,13 +44,19 @@ pub extern "C" fn objets() -> *const u8 {
     sortir(objets_a_suivre().join(","))
 }
 
+/// Liste des objets dont on veut l'historique de ventes.
+#[no_mangle]
+pub extern "C" fn objets_historique() -> *const u8 {
+    sortir(objets_vendus().join(","))
+}
+
 /// Le calcul complet.
 #[no_mangle]
 pub extern "C" fn calculer(ptr: *mut u8, taille: usize) -> *const u8 {
     let octets = unsafe { Vec::from_raw_parts(ptr, taille, taille) };
     let texte = match serde_json::from_slice::<Entree>(&octets) {
         Ok(e) => {
-            let marche = Marche { prix: e.prix, reglages: e.reglages };
+            let marche = Marche { prix: e.prix, reglages: e.reglages, historique: e.historique };
             serde_json::to_string(&marche.tout_calculer()).unwrap_or_else(|_| "[]".into())
         }
         Err(err) => format!("{{\"erreur\":{:?}}}", err.to_string()),
