@@ -11,8 +11,11 @@ pub const VILLES: [&str; 6] = [
     "Brecilien",
 ];
 
-/// Ville bonus pour raffiner les peaux.
+/// Ville bonus pour raffiner les peaux (+40 %), vérifié sur 5 sources en novembre 2026.
 pub const VILLE_RAFFINAGE_PEAU: &str = "Martlock";
+
+/// Ville bonus pour fabriquer les armures en cuir (+15 %), vérifié sur 4 sources en novembre 2026.
+pub const VILLE_CRAFT_VESTE: &str = "Thetford";
 
 use serde::{Deserialize, Serialize};
 
@@ -335,7 +338,7 @@ impl Marche {
                 arrondi(cuir)
             ),
             format!(
-                "🔨 Fabrique dans la ville qui a le bonus des armures en cuir (regarde le panneau de bonus de la ville), idéalement un jour de bonus. Le retour te rend environ {:.0} % du cuir.",
+                "🔨 Fabrique à {VILLE_CRAFT_VESTE} (ville bonus des armures en cuir), idéalement un jour de bonus. Le retour te rend environ {:.0} % du cuir : relance avec ce qui revient.",
                 retour * 100.0
             ),
             self.ligne_focus(&gains),

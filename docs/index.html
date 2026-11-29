@@ -127,7 +127,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       <span class="etiquette">Mes bonus</span>
       <button class="puce" type="button" id="focus" aria-pressed="false">Focus</button>
       <button class="puce" type="button" id="premium" aria-pressed="false">Premium</button>
-      <button class="puce" type="button" id="villebonus" aria-pressed="true">Veste en ville bonus</button>
+      <button class="puce" type="button" id="villebonus" aria-pressed="true">Veste fabriquée à Thetford</button>
     </div>
     <div class="rangee" id="bonusjour">
       <span class="etiquette">Bonus de production du jour</span>
@@ -158,7 +158,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   <p class="note">
     Touche une affaire pour voir la recette pas à pas et ses 4 gains.
     Coût = tes peaux au prix où tu pourrais les vendre + cuir du tier d'en dessous acheté, moins le retour de ressources, plus l'atelier (500 / 100 nutrition).
-    Cuir raffiné à Martlock. Vente par ordre de vente, taxes comprises. Caerleon exclue (trajet en zone rouge).
+    Cuir raffiné à Martlock (+40 %), veste fabriquée à Thetford (+15 %). Vente par ordre de vente, taxes comprises. Caerleon exclue (trajet en zone rouge).
     Un gros profit peut venir d'une seule annonce : vérifie en jeu combien d'objets sont en vente.
     Prix : Albion Online Data Project (participatif).
   </p>
@@ -372,7 +372,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   $("rafraichir").addEventListener("click", chargerPrix);
 
   // Le numéro de version force le téléphone à prendre le nouveau moteur, pas celui gardé en mémoire.
-  const VERSION = "3";
+  const VERSION = "4";
   fetch("calcul.wasm?v=" + VERSION, { cache: "no-cache" })
     .then((r) => r.arrayBuffer())
     .then((b) => WebAssembly.instantiate(b, {}))
