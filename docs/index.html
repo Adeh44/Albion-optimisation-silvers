@@ -261,6 +261,20 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     return m;
   }
 
+  // Prix relevés à la main en jeu (docs/mes-prix.json) : ils gagnent quand ils sont plus récents.
+  async function fusionnerMesPrix(lignes) {
+    let miens;
+    try { miens = await (await fetch("mes-prix.json?v=" + Date.now())).json(); } catch (e) { return 0; }
+    let n = 0;
+    for (const m of miens) {
+      let l = lignes.find((x) => x.item_id === m.item_id && x.city === m.city);
+      if (!l) { l = { item_id: m.item_id, city: m.city, quality: 1, sell_price_min: 0, sell_price_min_date: "0001-01-01T00:00:00", buy_price_max: 0, buy_price_max_date: "0001-01-01T00:00:00" }; lignes.push(l); }
+      if (m.sell_price_min && Date.parse(m.date + "Z") > Date.parse(l.sell_price_min_date + "Z")) { l.sell_price_min = m.sell_price_min; l.sell_price_min_date = m.date; n++; }
+      if (m.buy_price_max && Date.parse(m.date + "Z") > Date.parse(l.buy_price_max_date + "Z")) { l.buy_price_max = m.buy_price_max; l.buy_price_max_date = m.date; n++; }
+    }
+    return n;
+  }
+
   async function chargerPrix() {
     $("erreur").hidden = true;
     $("fraicheur").textContent = "Chargement des prix Europe…";
@@ -279,6 +293,8 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         $("erreur").hidden = false; return;
       }
     }
+    const nMiens = await fusionnerMesPrix(lignes);
+    if (nMiens) source += " + " + nMiens + " relevé" + (nMiens > 1 ? "s" : "") + " perso";
     prix = versPrix(lignes);
     chargerHistorique();
     const m = plusRecent(lignes);
