@@ -193,6 +193,25 @@ fn arrondi(x: f64) -> String {
     if n < 0 { format!("-{out}") } else { out }
 }
 
+/// Un prix de moins de FRAIS_H heures est "frais".
+pub const FRAIS_H: f64 = 6.0;
+
+/// Si un objet a au moins un prix frais quelque part, on oublie ses prix plus vieux des autres villes
+/// (sinon un vieux prix de 23 h peut battre un prix scanné il y a 10 min).
+/// S'il n'y a que des vieux prix, on les garde : l'âge reste affiché sur la carte.
+pub fn privilegier_frais(mut prix: Vec<Prix>) -> Vec<Prix> {
+    use std::collections::HashSet;
+    let vente_fraiche: HashSet<String> = prix.iter()
+        .filter(|p| p.vente_min > 0.0 && p.age_vente_h <= FRAIS_H).map(|p| p.objet.clone()).collect();
+    let achat_frais: HashSet<String> = prix.iter()
+        .filter(|p| p.achat_max > 0.0 && p.age_achat_h <= FRAIS_H).map(|p| p.objet.clone()).collect();
+    for p in &mut prix {
+        if p.age_vente_h > FRAIS_H && vente_fraiche.contains(&p.objet) { p.vente_min = 0.0; }
+        if p.age_achat_h > FRAIS_H && achat_frais.contains(&p.objet) { p.achat_max = 0.0; }
+    }
+    prix
+}
+
 impl Marche {
     fn lignes<'a>(&'a self, objet: &'a str) -> impl Iterator<Item = &'a Prix> + 'a {
         self.prix
@@ -446,6 +465,17 @@ fn resultat(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn prix_frais_battent_les_vieux() {
+        let p = |ville: &str, vente: f64, age: f64| Prix { objet: "V".into(), ville: ville.into(), vente_min: vente, achat_max: 0.0, age_vente_h: age, age_achat_h: age };
+        let garde = privilegier_frais(vec![p("Martlock", 79_985.0, 23.0), p("Lymhurst", 39_983.0, 0.2)]);
+        assert_eq!(garde[0].vente_min, 0.0);
+        assert_eq!(garde[1].vente_min, 39_983.0);
+        // Que des vieux prix : on les garde.
+        let garde = privilegier_frais(vec![p("Martlock", 79_985.0, 23.0)]);
+        assert_eq!(garde[0].vente_min, 79_985.0);
+    }
     use super::*;
 
     #[test]

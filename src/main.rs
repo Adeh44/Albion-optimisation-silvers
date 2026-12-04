@@ -66,7 +66,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             achat_max: l.buy_price_max,
         })
         .collect();
-    let marche = Marche { prix, reglages: reglages.clone(), historique: Vec::new() };
+    let marche = Marche { prix: outil_silvers::privilegier_frais(prix), reglages: reglages.clone(), historique: Vec::new() };
 
     let resultats = marche.tout_calculer();
 
