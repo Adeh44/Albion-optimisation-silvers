@@ -83,3 +83,23 @@ pub extern "C" fn transporter(ptr: *mut u8, taille: usize) -> *const u8 {
     };
     sortir(texte)
 }
+
+#[derive(Deserialize)]
+struct EntreeVille {
+    reglages: Reglages,
+    ville: String,
+    prix: Vec<Prix>,
+    recettes: Vec<crate::ville::Recette>,
+}
+
+/// Mode « une seule ville » : les crafts classés du plus rentable au moins rentable.
+#[no_mangle]
+pub extern "C" fn crafter_ville(ptr: *mut u8, taille: usize) -> *const u8 {
+    let octets = unsafe { Vec::from_raw_parts(ptr, taille, taille) };
+    let texte = match serde_json::from_slice::<EntreeVille>(&octets) {
+        Ok(e) => serde_json::to_string(&crate::ville::crafts(&e.prix, &e.recettes, &e.ville, &e.reglages))
+            .unwrap_or_else(|_| "[]".into()),
+        Err(err) => format!("{{\"erreur\":{:?}}}", err.to_string()),
+    };
+    sortir(texte)
+}
