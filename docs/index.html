@@ -129,6 +129,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   <nav class="onglets" role="tablist" aria-label="Choix de l'outil">
     <button type="button" role="tab" id="onglet-craft" aria-selected="true">🔨 Craft du cuir</button>
+    <button type="button" role="tab" id="onglet-ville" aria-selected="false">🏰 Une ville</button>
     <button type="button" role="tab" id="onglet-transport" aria-selected="false">🐂 Transport</button>
   </nav>
 
@@ -175,6 +176,46 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     Un gros profit peut venir d'une seule annonce : vérifie en jeu combien d'objets sont en vente.
     Prix : Albion Online Data Project (participatif).
   </p>
+  </div>
+
+  <div class="vue" id="vue-ville" hidden>
+    <section class="reglages" aria-label="Réglages du mode une ville">
+      <div class="rangee" id="v-ville">
+        <span class="etiquette">Je reste à</span>
+        <button class="puce" type="button" data-v="Thetford" aria-pressed="true">Thetford</button>
+        <button class="puce" type="button" data-v="Fort Sterling" aria-pressed="false">Fort Sterling</button>
+        <button class="puce" type="button" data-v="Lymhurst" aria-pressed="false">Lymhurst</button>
+        <button class="puce" type="button" data-v="Bridgewatch" aria-pressed="false">Bridgewatch</button>
+        <button class="puce" type="button" data-v="Martlock" aria-pressed="false">Martlock</button>
+        <button class="puce" type="button" data-v="Brecilien" aria-pressed="false">Brecilien</button>
+      </div>
+      <div class="rangee" id="v-options">
+        <span class="etiquette">Mes options</span>
+        <button class="puce" type="button" data-v="focus" aria-pressed="false">Focus</button>
+        <button class="puce" type="button" data-v="bonus" aria-pressed="false">Bonus de la ville seulement</button>
+        <button class="puce" type="button" data-v="directe" aria-pressed="false">Argent tout de suite</button>
+      </div>
+      <div class="rangee" id="v-tier">
+        <span class="etiquette">Tier</span>
+        <button class="puce" type="button" data-v="tout" aria-pressed="true">Tous</button>
+        <button class="puce" type="button" data-v="4" aria-pressed="false">T4</button>
+        <button class="puce" type="button" data-v="5" aria-pressed="false">T5</button>
+        <button class="puce" type="button" data-v="6" aria-pressed="false">T6</button>
+      </div>
+    </section>
+    <section class="vedette" id="vv-vedette" aria-live="polite">
+      <span class="etiquette">Meilleur craft dans la ville</span>
+      <span class="nom" id="vv-nom">Chargement des prix…</span>
+      <span class="gros" id="vv-profit"></span>
+      <span class="detail" id="vv-detail"></span>
+    </section>
+    <section class="liste" id="vv-liste" aria-label="Tous les crafts de la ville"></section>
+    <p class="note">
+      Tout se passe dans la même ville : ressources raffinées achetées au prix de vente le plus bas, craft, puis revente sur place, taxes sans premium comprises (8 % + 2,5 % pour un ordre de vente).
+      Retour de ressources : 18 % de base, +15 % si la ville a le bonus de l'objet (⭐), +59 % avec focus. Coût de focus affiché sans spé : avec ta spé, il baisse.
+      Recettes officielles du jeu, objets T4 à T6 en .0 et .1, sans artefact. La plupart de ces crafts sont à débloquer : un objet rentable ici, c'est une idée de spé à monter.
+      Atelier compté à 500 / 100 nutrition. Prix de plus de 24 h ignorés. Un gros profit peut venir d'une seule annonce : regarde en jeu combien d'acheteurs il y a.
+    </p>
   </div>
 
   <div class="vue" id="vue-transport" hidden>
@@ -439,10 +480,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     boutons.forEach((b) => b.addEventListener("click", () => { etat[cle] = conv(b.dataset.v); maj(); sauver(); afficher(); }));
   }
   groupe("bonusjour", "bonus_jour", Number); groupe("filtre", "filtre", String);
-  $("rafraichir").addEventListener("click", () => { chargerPrix(); if (!$("vue-transport").hidden) chargerTransport(); else tPrix = []; });
+  $("rafraichir").addEventListener("click", () => { chargerPrix(); tPrix = []; if (!$("vue-transport").hidden) chargerTransport(); if (!$("vue-ville").hidden) chargerVille(); });
 
   // Le numéro de version force le téléphone à prendre le nouveau moteur, pas celui gardé en mémoire.
-  const VERSION = "6";
+  const VERSION = "7";
 
   // ---------- Transport ----------
   const tEtat = { teleport: true, groupe: "tout", vente: "tout" };
@@ -454,9 +495,18 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     return t.nom + " (T" + tier + "." + e + ")";
   };
 
+  // Les ~1 700 prix servent au transport ET au mode une ville : on les charge une seule fois.
+  function chargerGros() {
+    if (!tChargement) tChargement = lireGros().finally(() => { tChargement = null; });
+    return tChargement;
+  }
   async function chargerTransport() {
     $("t-nom").textContent = "Chargement des prix de ~1 700 objets…";
     $("t-profit").textContent = ""; $("t-detail").textContent = "";
+    if (await chargerGros()) afficherTransport();
+    else $("t-nom").textContent = "Impossible de lire les prix. Vérifie ta connexion puis touche Actualiser.";
+  }
+  async function lireGros() {
     if (!objetsInfo) {
       const brut = await (await fetch("objets.json?v=" + VERSION)).json();
       objetsInfo = Object.entries(brut).map(([id, o]) => ({ id, ...o }));
@@ -467,13 +517,118 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     try {
       const reps = await Promise.all(paquets.map((p) =>
         fetch(API + p.join(",") + ".json?locations=" + VILLES + "&qualities=1").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })));
-      tPrix = versPrix(reps.flat());
+      const lignes = reps.flat();
+      await fusionnerMesPrix(lignes);
+      tPrix = versPrix(lignes);
+      return true;
     } catch (e) {
-      $("t-nom").textContent = "Impossible de lire les prix. Vérifie ta connexion puis touche Actualiser.";
-      return;
+      return false;
     }
-    afficherTransport();
   }
+
+  // ---------- Une seule ville ----------
+  const vEtat = { ville: "Thetford", focus: false, bonus: false, directe: false, tier: "tout" };
+  try { Object.assign(vEtat, JSON.parse(localStorage.getItem("comptoir-ville") || "{}")); } catch (e) {}
+  let recettes = null, vOuvert = null;
+  const CATS = { bow: "arc", crossbow: "arbalète", cursestaff: "bâton maudit", firestaff: "bâton de feu", froststaff: "bâton de givre",
+    arcanestaff: "bâton arcanique", holystaff: "bâton sacré", naturestaff: "bâton de nature", dagger: "dague", spear: "lance", axe: "hache",
+    sword: "épée", quarterstaff: "bâton de combat", hammer: "marteau", mace: "masse", knuckles: "gants de guerre", offhand: "main gauche",
+    plate_helmet: "casque plaque", plate_armor: "armure plaque", plate_shoes: "bottes plaque", leather_helmet: "capuche cuir",
+    leather_armor: "veste cuir", leather_shoes: "chaussures cuir", cloth_helmet: "capuchon tissu", cloth_armor: "robe tissu",
+    cloth_shoes: "sandales tissu", cape: "cape", bag: "sac" };
+  const nomRes = (id) => {
+    const o = objetsInfo && objetsInfo.find((x) => x.id === id);
+    return (o ? o.nom : id) + " (T" + id[1] + "." + (ENCH(id) || "0") + ")";
+  };
+
+  async function chargerVille() {
+    $("vv-nom").textContent = "Chargement des prix de ~1 700 objets…";
+    $("vv-profit").textContent = ""; $("vv-detail").textContent = "";
+    if (!recettes) {
+      try {
+        const brut = await (await fetch("recettes.json?v=" + VERSION)).json();
+        recettes = Object.entries(brut).map(([id, r]) => ({ id, nom: "", ...r }));
+      } catch (e) { $("vv-nom").textContent = "Impossible de lire les recettes. Touche Actualiser."; return; }
+    }
+    if (!tPrix.length && !(await chargerGros())) {
+      $("vv-nom").textContent = "Impossible de lire les prix. Vérifie ta connexion puis touche Actualiser."; return;
+    }
+    const noms = new Map(objetsInfo.map((o) => [o.id, o.nom]));
+    for (const r of recettes) r.nom = noms.get(r.id) || r.id;
+    afficherVille();
+  }
+
+  function appelVille(entree) {
+    const octets = new TextEncoder().encode(JSON.stringify(entree));
+    const ptr = wasm.reserver(octets.length);
+    new Uint8Array(wasm.memory.buffer, ptr, octets.length).set(octets);
+    return JSON.parse(lireTexte(wasm.crafter_ville(ptr, octets.length)));
+  }
+
+  function afficherVille() {
+    if (!wasm || !tPrix.length || !recettes) return;
+    const res = appelVille({
+      reglages: { premium: etat.premium, focus: vEtat.focus, bonus_jour: 0, frais_atelier: 500, age_max_h: 24, veste_en_ville_bonus: true },
+      ville: vEtat.ville, prix: tPrix, recettes,
+    });
+    if (!Array.isArray(res)) { $("vv-nom").textContent = "Erreur de calcul : " + res.erreur; return; }
+    const vus = res.filter((c) => (!vEtat.bonus || c.bonus_ville) && (!vEtat.directe || c.vente_directe)
+      && (vEtat.tier === "tout" || c.objet[1] === vEtat.tier));
+    const gagnants = vus.filter((c) => c.profit > 0);
+    const m = gagnants[0];
+    if (m) {
+      $("vv-nom").textContent = (m.bonus_ville ? "⭐ " : "") + nomComplet(m);
+      $("vv-profit").textContent = signe(m.profit) + " silvers / pièce";
+      $("vv-detail").textContent = gagnants.length + " craft" + (gagnants.length > 1 ? "s" : "") + " rentable" + (gagnants.length > 1 ? "s" : "") + " à " + vEtat.ville + " sur " + vus.length + " avec des prix. Touche un objet pour la recette.";
+      $("vv-vedette").onclick = () => { vOuvert = m.objet; afficherVille(); };
+    } else {
+      $("vv-nom").textContent = "Rien de rentable à " + vEtat.ville + " avec ces réglages en ce moment 😕";
+      $("vv-profit").textContent = ""; $("vv-detail").textContent = vus.length + " objets avec des prix complets. Essaie le focus ou une autre ville.";
+    }
+    const liste = $("vv-liste");
+    liste.replaceChildren();
+    const maxMarge = Math.max(1, ...gagnants.map((c) => c.marge_pct));
+    for (const c of vus.slice(0, 60)) {
+      const ligne = el("div", "ligne"); ligne.tabIndex = 0; ligne.setAttribute("role", "button");
+      const ouvert = vOuvert === c.objet; ligne.setAttribute("aria-expanded", String(ouvert));
+      const nom = el("span", "nom", (c.bonus_ville ? "⭐ " : "") + nomComplet(c)); nom.append(el("span", "chevron", ouvert ? "▲" : "▼"));
+      const pas = el("span", "pastille " + (c.profit > 0 ? "bon" : "mauvais"), signe(c.profit));
+      const sous = el("span", "sous", (CATS[c.cat] || c.cat) + " · coût " + fmt(c.cout) + " · " + signe(c.marge_pct) + " %");
+      const infos = el("span", "infos");
+      const f = el("span", "badge");
+      f.append(el("span", "point " + (c.age_h < 2 ? "frais" : c.age_h < 6 ? "moyen" : "vieux")), document.createTextNode("prix il y a " + (c.age_h < 1 ? Math.max(1, Math.round(c.age_h * 60)) + " min" : Math.round(c.age_h) + " h")));
+      infos.append(f, el("span", "badge", c.vente_directe ? "💰 argent tout de suite" : "⏳ ordre de vente"));
+      if (c.focus) infos.append(el("span", "badge", "🔮 " + fmt(c.focus) + " focus"));
+      const jauge = el("span", "jauge"); const barre = el("i"); barre.style.width = Math.max(0, Math.min(100, c.marge_pct / maxMarge * 100)) + "%"; jauge.append(barre);
+      ligne.append(nom, pas, sous, infos, jauge);
+      if (ouvert) {
+        const box = el("div", "fiche"); box.addEventListener("click", (e) => e.stopPropagation());
+        const ol = el("ol", "etapes");
+        for (const r of c.ressources) ol.append(el("li", "", "🛒 Achète " + r.quantite + " × " + nomRes(r.ressource) + " à " + fmt(r.prix) + " = " + fmt(r.quantite * r.prix) + "."));
+        ol.append(el("li", "", "🔨 Crafte à " + vEtat.ville + (c.bonus_ville ? " (⭐ ville bonus)" : "") + " : tu récupères " + c.retour_pct.toFixed(1).replace(".", ",") + " % des ressources en moyenne, plus l'atelier " + fmt(c.atelier) + ". Coût réel : " + fmt(c.cout) + "." + (c.focus ? " Focus : " + fmt(c.focus) + " sans spé." : "")));
+        ol.append(el("li", "", c.vente_directe
+          ? "💰 Vends tout de suite à l'ordre d'achat à " + fmt(c.prix_vente) + " : tu touches " + fmt(c.vente_nette) + " après taxe."
+          : "⏳ Pose un ordre de vente à " + fmt(c.prix_vente) + " : tu toucheras " + fmt(c.vente_nette) + " après taxes, une fois vendu."));
+        ol.append(el("li", "", "🧮 Gain : " + signe(c.profit) + " par pièce. Pour 10 pièces : " + signe(c.profit * 10) + "."));
+        box.append(ol); ligne.append(box);
+      }
+      const basculer = () => { vOuvert = ouvert ? null : c.objet; afficherVille(); };
+      ligne.addEventListener("click", basculer);
+      ligne.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); basculer(); } });
+      liste.append(ligne);
+    }
+  }
+
+  function majBoutonsVille() {
+    $("v-ville").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === vEtat.ville)));
+    $("v-tier").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === vEtat.tier)));
+    $("v-options").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(!!vEtat[b.dataset.v])));
+  }
+  const sauverVille = () => { try { localStorage.setItem("comptoir-ville", JSON.stringify(vEtat)); } catch (e) {} majBoutonsVille(); afficherVille(); };
+  $("v-ville").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { vEtat.ville = b.dataset.v; vOuvert = null; sauverVille(); }));
+  $("v-tier").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { vEtat.tier = b.dataset.v; sauverVille(); }));
+  $("v-options").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { vEtat[b.dataset.v] = !vEtat[b.dataset.v]; sauverVille(); }));
+  majBoutonsVille();
 
   function appelTransport(entree) {
     const octets = new TextEncoder().encode(JSON.stringify(entree));
@@ -550,14 +705,16 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   groupeT("t-vente", String, (v) => (tEtat.vente = v));
 
   function montrer(vue) {
-    const craft = vue === "craft";
-    $("vue-craft").hidden = !craft; $("vue-transport").hidden = craft;
-    $("onglet-craft").setAttribute("aria-selected", String(craft));
-    $("onglet-transport").setAttribute("aria-selected", String(!craft));
-    if (!craft && !tPrix.length && wasm) chargerTransport();
+    for (const v of ["craft", "ville", "transport"]) {
+      $("vue-" + v).hidden = v !== vue;
+      $("onglet-" + v).setAttribute("aria-selected", String(v === vue));
+    }
+    if (vue === "transport" && !tPrix.length && wasm) chargerTransport();
+    if (vue === "ville" && wasm) chargerVille();
     try { localStorage.setItem("comptoir-vue", vue); } catch (e) {}
   }
   $("onglet-craft").addEventListener("click", () => montrer("craft"));
+  $("onglet-ville").addEventListener("click", () => montrer("ville"));
   $("onglet-transport").addEventListener("click", () => montrer("transport"));
 
   fetch("calcul.wasm?v=" + VERSION, { cache: "no-cache" })

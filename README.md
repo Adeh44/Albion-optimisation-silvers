@@ -31,3 +31,8 @@ cp target/wasm32-unknown-unknown/release/outil_silvers.wasm docs/calcul.wasm
 Compare ~1 700 objets (ressources T4-T8, équipement T4-T6) entre les 5 villes royales et Brecilien :
 achat direct au départ, revente à l'arrivée, taxes et téléportation comprises (`src/transport.rs`).
 `docs/objets.json` (noms français, poids, facteur de voyage) vient des données du jeu extraites par ao-data/ao-bin-dumps.
+
+## Onglet Une ville
+
+Tu choisis une ville : l'appli achète les ressources raffinées sur place, crafte (avec le bonus de la ville ⭐ si l'objet en a un) et revend dans la même ville (`src/ville.rs`).
+`docs/recettes.json` (~480 recettes T4-T6 en .0 et .1, sans artefact) vient de `items.json` de ao-data/ao-bin-dumps.
