@@ -56,7 +56,7 @@ pub extern "C" fn calculer(ptr: *mut u8, taille: usize) -> *const u8 {
     let octets = unsafe { Vec::from_raw_parts(ptr, taille, taille) };
     let texte = match serde_json::from_slice::<Entree>(&octets) {
         Ok(e) => {
-            let marche = Marche { prix: e.prix, reglages: e.reglages, historique: e.historique };
+            let marche = Marche { prix: crate::privilegier_frais(e.prix), reglages: e.reglages, historique: e.historique };
             serde_json::to_string(&marche.tout_calculer()).unwrap_or_else(|_| "[]".into())
         }
         Err(err) => format!("{{\"erreur\":{:?}}}", err.to_string()),
@@ -77,7 +77,7 @@ struct EntreeTransport {
 pub extern "C" fn transporter(ptr: *mut u8, taille: usize) -> *const u8 {
     let octets = unsafe { Vec::from_raw_parts(ptr, taille, taille) };
     let texte = match serde_json::from_slice::<EntreeTransport>(&octets) {
-        Ok(e) => serde_json::to_string(&crate::transport::trajets(&e.prix, &e.objets, &e.reglages, &e.transport))
+        Ok(e) => serde_json::to_string(&crate::transport::trajets(&crate::privilegier_frais(e.prix), &e.objets, &e.reglages, &e.transport))
             .unwrap_or_else(|_| "[]".into()),
         Err(err) => format!("{{\"erreur\":{:?}}}", err.to_string()),
     };
@@ -97,7 +97,7 @@ struct EntreeVille {
 pub extern "C" fn crafter_ville(ptr: *mut u8, taille: usize) -> *const u8 {
     let octets = unsafe { Vec::from_raw_parts(ptr, taille, taille) };
     let texte = match serde_json::from_slice::<EntreeVille>(&octets) {
-        Ok(e) => serde_json::to_string(&crate::ville::crafts(&e.prix, &e.recettes, &e.ville, &e.reglages))
+        Ok(e) => serde_json::to_string(&crate::ville::crafts(&crate::privilegier_frais(e.prix), &e.recettes, &e.ville, &e.reglages))
             .unwrap_or_else(|_| "[]".into()),
         Err(err) => format!("{{\"erreur\":{:?}}}", err.to_string()),
     };

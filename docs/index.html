@@ -214,7 +214,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       Tout se passe dans la même ville : ressources raffinées achetées au prix de vente le plus bas, craft, puis revente sur place, taxes sans premium comprises (8 % + 2,5 % pour un ordre de vente).
       Retour de ressources : 18 % de base, +15 % si la ville a le bonus de l'objet (⭐), +59 % avec focus. Coût de focus affiché sans spé : avec ta spé, il baisse.
       Recettes officielles du jeu, objets T4 à T6 en .0 et .1, sans artefact. La plupart de ces crafts sont à débloquer : un objet rentable ici, c'est une idée de spé à monter.
-      Atelier compté à 500 / 100 nutrition. Prix de plus de 24 h ignorés. Un gros profit peut venir d'une seule annonce : regarde en jeu combien d'acheteurs il y a.
+      Atelier compté à 500 / 100 nutrition. Prix de plus de 24 h ignorés. Si un prix de moins de 6 h existe quelque part, les prix plus vieux des autres villes sont ignorés. Un gros profit peut venir d'une seule annonce : regarde en jeu combien d'acheteurs il y a.
     </p>
   </div>
 
@@ -249,7 +249,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       "Argent tout de suite" = un acheteur attend déjà là-bas, tu vends en un clic. Sinon tu poses un ordre de vente et tu attends.
       Téléportation par le Planificateur de voyage : 150 × poids × facteur × 1,156 × distance (formule publiée par Albion Free Market ; le multiplicateur 1,156 est leur exemple, le vrai peut bouger un peu, le jeu t'affiche le prix exact).
       Villes voisines (Thetford, Fort Sterling, Lymhurst, Bridgewatch, Martlock en anneau) = distance 1, sinon 2 ; Brecilien = 2.
-      Prix de plus de 12 h ignorés. Objets de qualité normale. Vérifie toujours le prix en jeu avant d'acheter en gros.
+      Prix de plus de 12 h ignorés. Si un prix de moins de 6 h existe quelque part, les prix plus vieux des autres villes sont ignorés. Objets de qualité normale. Vérifie toujours le prix en jeu avant d'acheter en gros.
     </p>
   </div>
 </div>
@@ -483,7 +483,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   $("rafraichir").addEventListener("click", () => { chargerPrix(); tPrix = []; if (!$("vue-transport").hidden) chargerTransport(); if (!$("vue-ville").hidden) chargerVille(); });
 
   // Le numéro de version force le téléphone à prendre le nouveau moteur, pas celui gardé en mémoire.
-  const VERSION = "7";
+  const VERSION = "8";
 
   // ---------- Transport ----------
   const tEtat = { teleport: true, groupe: "tout", vente: "tout" };
